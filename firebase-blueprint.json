@@ -1,0 +1,87 @@
+{
+  "entities": {
+    "Produto": {
+      "title": "Produto",
+      "description": "Um produto no catálogo da loja",
+      "type": "object",
+      "properties": {
+        "nome": {
+          "type": "string",
+          "description": "Nome do produto"
+        },
+        "preco_pix": {
+          "type": "number",
+          "description": "Preço com desconto no PIX"
+        },
+        "preco_prazo": {
+          "type": "number",
+          "description": "Preço parcelado"
+        }
+      },
+      "required": [
+        "nome",
+        "preco_pix",
+        "preco_prazo"
+      ]
+    },
+    "Orcamento": {
+      "title": "Orcamento",
+      "description": "Um orçamento salvo no histórico",
+      "type": "object",
+      "properties": {
+        "cliente": {
+          "type": "string",
+          "description": "Nome do cliente"
+        },
+        "produtos": {
+          "type": "string",
+          "description": "JSON stringificado dos produtos"
+        },
+        "pix_total": {
+          "type": "number",
+          "description": "Valor total no PIX"
+        },
+        "prazo_total": {
+          "type": "number",
+          "description": "Valor total a prazo"
+        },
+        "parcelas": {
+          "type": "number",
+          "description": "Número de parcelas"
+        },
+        "data": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data de criação do orçamento"
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "UID do funcionário que criou o orçamento"
+        }
+      },
+      "required": [
+        "cliente",
+        "produtos",
+        "pix_total",
+        "prazo_total",
+        "parcelas",
+        "data",
+        "authorUid"
+      ]
+    }
+  },
+  "firestore": {
+    "/produtos/{produtoId}": {
+      "schema": {
+        "$ref": "#/entities/Produto"
+      },
+      "description": "Catálogo de produtos"
+    },
+    "/orcamentos/{orcamentoId}": {
+      "schema": {
+        "$ref": "#/entities/Orcamento"
+      },
+      "description": "Histórico de orçamentos gerados"
+    }
+  }
+}

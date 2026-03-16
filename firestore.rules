@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: produtos
+    // Document ID: auto-generated
+    // Fields:
+    //   - nome: string (required)
+    //   - preco_pix: number (required)
+    //   - preco_prazo: number (required)
+    //
+    // Collection: orcamentos
+    // Document ID: auto-generated
+    // Fields:
+    //   - cliente: string (required)
+    //   - produtos: string (required, JSON stringified)
+    //   - pix_total: number (required)
+    //   - prazo_total: number (required)
+    //   - parcelas: number (required)
+    //   - data: string (required, ISO 8601)
+    //   - authorUid: string (required)
+    //
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    function uidUnchanged() {
+      return !('authorUid' in request.resource.data) ||
+        request.resource.data.authorUid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('authorUid' in request.resource.data) ||
+        request.resource.data.authorUid == resource.data.authorUid;
+    }
+
+    function isValidProduto() {
+      return hasRequiredFields(['nome', 'preco_pix', 'preco_prazo']) &&
+             request.resource.data.nome is string && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() < 100 &&
+             request.resource.data.preco_pix is number && request.resource.data.preco_pix >= 0 &&
+             request.resource.data.preco_prazo is number && request.resource.data.preco_prazo >= 0;
+    }
+
+    function isValidOrcamento() {
+      return hasRequiredFields(['cliente', 'produtos', 'pix_total', 'prazo_total', 'parcelas', 'data', 'authorUid']) &&
+             request.resource.data.cliente is string && request.resource.data.cliente.size() > 0 && request.resource.data.cliente.size() < 100 &&
+             request.resource.data.produtos is string && request.resource.data.produtos.size() > 0 && request.resource.data.produtos.size() < 10000 &&
+             request.resource.data.pix_total is number && request.resource.data.pix_total >= 0 &&
+             request.resource.data.prazo_total is number && request.resource.data.prazo_total >= 0 &&
+             request.resource.data.parcelas is number && request.resource.data.parcelas > 0 &&
+             isValidDateString(request.resource.data.data) &&
+             uidUnchanged();
+    }
+
+    match /produtos/{produtoId} {
+      // Any authenticated user can read products
+      allow read: if isAuthenticated();
+      // Only authenticated users can create/update products (assuming all employees can manage catalog for now)
+      allow create: if isAuthenticated() && isValidProduto();
+      allow update: if isAuthenticated() && isValidProduto();
+      allow delete: if isAuthenticated();
+    }
+
+    match /orcamentos/{orcamentoId} {
+      // Any authenticated user can read all quotes (since it's a team CRM)
+      allow read: if isAuthenticated();
+      // Any authenticated user can create a quote, but authorUid must match their uid
+      allow create: if isAuthenticated() && isValidOrcamento();
+      // Only the author can update their quote, and authorUid cannot be changed
+      allow update: if isAuthenticated() && request.auth.uid == resource.data.authorUid && isValidOrcamento() && uidNotModified();
+      allow delete: if isAuthenticated() && request.auth.uid == resource.data.authorUid;
+    }
+  }
+}
